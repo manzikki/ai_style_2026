@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Student Stylist</title>
+    <style>
+        :root { --blue: #4285f4; --green: #34a853; --gray: #f1f3f4; }
+        body { font-family: 'Segoe UI', sans-serif; display: flex; height: 100vh; margin: 0; background: #fafafa; color: #3c4043; }
+        
+        /* Sidebar Menu */
+        .sidebar { width: 340px; background: white; padding: 25px; border-right: 1px solid #ddd; display: flex; flex-direction: column; gap: 20px; }
+        h2 { font-size: 22px; color: var(--blue); margin-bottom: 5px; }
+        .group { border-bottom: 1px solid #eee; padding-bottom: 15px; }
+        .group label { font-weight: bold; font-size: 14px; display: block; margin-bottom: 10px; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        
+        button { padding: 10px 4px; cursor: pointer; border: 1px solid #dadce0; background: white; border-radius: 6px; font-size: 11px; transition: 0.2s; }
+        button.active { background: var(--blue); color: white; border-color: var(--blue); }
+        button:hover:not(.active) { background: var(--gray); }
+
+        /* Main Display */
+        .viewport { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        #webcam, #result-img { width: 640px; height: 480px; background: #000; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); object-fit: cover; }
+        
+        .controls { margin-top: 25px; display: flex; gap: 15px; }
+        .btn-primary { padding: 12px 35px; border-radius: 30px; border: none; font-weight: bold; background: var(--blue); color: white; font-size: 16px; cursor: pointer; }
+        .btn-capture { background: var(--green); }
+        
+        #status-msg { margin-top: 15px; font-weight: 500; color: #5f6368; }
+        .loader { display: none; position: absolute; background: rgba(255,255,255,0.9); padding: 30px; border-radius: 15px; border: 1px solid #ddd; text-align: center; z-index: 10; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>AI Stylist Demo</h2>
+    <p style="font-size: 13px; margin-top: -10px;">University 1st Year Project</p>
+
+    <div class="group">
+        <label>HAIR STYLE</label>
+        <div class="grid">
+            <button onclick="pick('hair', 'Buzz Cut', this)">Buzz</button>
+            <button onclick="pick('hair', 'Long Curly Waves', this)">Wavy</button>
+            <button onclick="pick('hair', 'Pink Mohwak', this)">Neon</button>
+        </div>
+    </div>
+
+    <div class="group">
+        <label>EYEGLASSES</label>
+        <div class="grid">
+            <button onclick="pick('glass', 'Aviator Frames', this)">Aviator</button>
+            <button onclick="pick('glass', 'Large Round Frames', this)">Round</button>
+            <button onclick="pick('glass', 'Classic Retro Black', this)">Retro</button>
+        </div>
+    </div>
+
+    <div class="group">
+        <label>SKIN GLOW</label>
+        <div class="grid">
+            <button onclick="pick('skin', 'Warm Sunkissed', this)">Tan</button>
+            <button onclick="pick('skin', 'Cool Porcelain', this)">Cool</button>
+            <button onclick="pick('skin', 'Radiant Glow', this)">Glow</button>
+        </div>
+    </div>
+
+    <div class="group">
+        <label>BACKGROUND</label>
+        <div class="grid">
+            <button onclick="pick('background', 'Tokyo 1980', this)">Tokyo 1980</button>
+            <button onclick="pick('background', 'Sunny beach', this)">Sunny beach</button>
+            <button onclick="pick('background', 'Jazz bar 1940', this)">Jazz bar</button>
+        </div>
+    </div>
+
+    <button class="btn-primary" id="style-btn" onclick="applyStyle()" style="display:none; margin-top: 20px;">APPLY STYLES ✨</button>
+    <button onclick="location.reload()" style="background:none; border:none; color:#777; cursor:pointer; font-size:12px; margin-top:10px;">Reset Application</button>
+</div>
+
+<div class="viewport">
+    <div class="loader" id="loader">✨ AI is re-styling you...<br><small>Estimated: 3-5 seconds</small></div>
+    
+    <video id="webcam" autoplay playsinline></video>
+    <img id="result-img" style="display:none;">
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <div class="controls">
+        <button class="btn-primary btn-capture" id="capture-btn" onclick="capture()">TAKE PHOTO</button>
+        <button class="btn-primary" id="download-btn" onclick="download()" style="display:none; background:#f4b400;">SAVE PHOTO ⬇️</button>
+    </div>
+    <div id="status-msg">Press Take Photo to start.</div>
+</div>
+
+<script>
+    let selections = { hair: 'Natural', glass: 'None', skin: 'Normal' };
+    let capturedB64 = null;
+
+    // Start Webcam
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => document.getElementById('webcam').srcObject = stream)
+        .catch(() => alert("Camera blocked or not found."));
+
+    function pick(type, value, btn) {
+        selections[type] = value;
+        Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function capture() {
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        
+        capturedB64 = canvas.toDataURL('image/jpeg');
+        video.style.display = 'none';
+        document.getElementById('result-img').src = capturedB64;
+        document.getElementById('result-img').style.display = 'block';
+        document.getElementById('capture-btn').style.display = 'none';
+        document.getElementById('style-btn').style.display = 'block';
+        document.getElementById('status-msg').innerText = "Style selected? Hit Apply Styles!";
+    }
+
+    async function applyStyle() {
+        document.getElementById('loader').style.display = 'block';
+        
+        try {
+            const resp = await fetch('/style', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: capturedB64, styles: selections })
+            });
+            const data = await resp.json();
+            
+            if (data.styled_image) {
+                document.getElementById('result-img').src = data.styled_image;
+                document.getElementById('download-btn').style.display = 'block';
+                document.getElementById('status-msg').innerText = "Done! Check out your new look.";
+            } else {
+                alert("Error: " + data.error);
+            }
+        } catch (e) {
+            alert("Connection error: Is app.py running?");
+        } finally {
+            document.getElementById('loader').style.display = 'none';
+        }
+    }
+
+    function download() {
+        const a = document.createElement('a');
+        a.href = document.getElementById('result-img').src;
+        a.download = 'ai-style-me.jpg';
+        a.click();
+    }
+</script>
+</body>
+</html>
